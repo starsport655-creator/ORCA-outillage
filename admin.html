@@ -95,6 +95,7 @@ img.th{width:48px;height:48px;object-fit:contain;background:#f8fafc;border-radiu
             <option value="low">مخزون منخفض</option>
           </select>
           <button id="pNew">منتج جديد</button>
+          <button class="ghost" id="importBtn">استيراد منتجات الموقع الأصلية</button>
         </div>
         <div id="pTable"></div>
       </div>
@@ -472,6 +473,21 @@ $('shSave').onclick = async () => {
   if (Object.values(rates).some(v => !(v.home >= 0 && v.office >= 0))) { alert('أدخل أسعاراً صحيحة'); return; }
   const r = await api('rates', { rates });
   if (r) { shEdits = {}; toast('تم حفظ أسعار الشحن'); renderShipping(); }
+};
+
+// ---------- One-time import of built-in products and shipping ----------
+$('importBtn').onclick = async () => {
+  if (!confirm('استيراد المنتجات وأسعار الشحن الأصلية من index.html؟ المنتجات بنفس المعرف ستُستبدل، فلا تكرر العملية.')) return;
+  try {
+    const src = await (await fetch('index.html')).text();
+    const get = n => Function('return ' + src.match(new RegExp('const ' + n + ' = (\\[[\\s\\S]*?\\n\\s*\\]);'))[1])();
+    const rates = Object.fromEntries(get('WILAYAS').map(w => [w.code, { label: w.label, home: w.home, office: w.office }]));
+    if (!(await api('rates', { rates }))) return;
+    for (const p of get('PRODUCTS')) {
+      await api('save', { product: { ...p, original: p.price, discount: 0, available: true, stock: null } });
+    }
+    toast('تم الاستيراد');
+  } catch (e) { alert('تعذر الاستيراد: ' + e.message); }
 };
 
 // ---------- Global handlers ----------

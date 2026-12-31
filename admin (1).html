@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>OUTILLAGE DZ — لوحة التحكم</title>
+<style>
+:root{--p:#1457d9;--pd:#0d3f9e;--bg:#f4f7fb;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0}
+*{box-sizing:border-box}
+body{font-family:Cairo,Arial,sans-serif;background:var(--bg);color:var(--ink);margin:0}
+.layout{display:flex;min-height:100vh}
+aside{width:220px;background:#fff;border-inline-start:1px solid var(--line);padding:16px;flex-shrink:0}
+aside h2{font-size:18px;color:var(--p);margin:0 0 12px}
+aside button{display:block;width:100%;text-align:right;background:none;color:var(--ink);border:0;padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer}
+aside button.on,aside button:hover{background:#eaf1ff;color:var(--p)}
+main{flex:1;padding:20px;min-width:0}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.05);overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border-radius:12px;padding:14px;border:1px solid var(--line);color:var(--mut);font-size:14px}
+.stat b{display:block;font-size:22px;color:var(--p);margin-top:4px}
+input,select,textarea{font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%}
+button,.btn{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--p);background:var(--p);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost,.btn.ghost{background:#fff;color:var(--p)}
+button.danger{background:#dc2626;border-color:#dc2626}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:8px;text-align:right;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+img.th{width:48px;height:48px;object-fit:contain;background:#f8fafc;border-radius:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px}
+.grid2 .full{grid-column:1/-1}
+.grid2 input,.grid2 select,.grid2 textarea{color:var(--ink);width:100%}
+.badge{padding:2px 8px;border-radius:999px;font-size:12px;background:#eef2f7}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:12px;padding:20px;width:min(720px,100%);max-height:90vh;overflow:auto}
+#toast{position:fixed;bottom:16px;left:16px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:60}
+#login{max-width:360px;margin:12vh auto}
+.hidden{display:none!important}
+@media(max-width:760px){
+  .layout{flex-direction:column}
+  aside{width:auto;display:flex;overflow-x:auto;gap:4px;padding:8px}
+  aside h2{display:none}
+  aside button{width:auto;white-space:nowrap}
+  .grid2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div id="login" class="card">
+  <h2>دخول المدير</h2>
+  <div class="row"><input id="pw" type="password" placeholder="كلمة السر"><button id="in">دخول</button></div>
+</div>
+
+<div id="app" class="layout hidden">
+  <aside>
+    <h2>OUTILLAGE DZ</h2>
+    <button data-sec="dash" class="on">الإحصائيات</button>
+    <button data-sec="store">معلومات المتجر</button>
+    <button data-sec="products">المنتجات</button>
+    <button data-sec="orders">الطلبات</button>
+    <button data-sec="shipping">الشحن</button>
+    <button id="reload" style="margin-top:12px">تحديث البيانات</button>
+  </aside>
+
+  <main>
+    <section id="s-dash">
+      <div class="stats" id="stats"></div>
+      <div class="card"><h3>آخر 5 طلبات</h3><div id="recent"></div></div>
+      <div class="card"><h3>منتجات مخزونها 5 أو أقل</h3><div id="low"></div></div>
+    </section>
+
+    <section id="s-store" class="hidden">
+      <div class="card">
+        <h3>معلومات المتجر</h3>
+        <div class="grid2" id="storeForm"></div>
+        <div class="row" style="margin-top:12px">
+          <button id="storeSave">حفظ</button>
+          <button class="ghost" id="storeCancel">إلغاء</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="s-products" class="hidden">
+      <div class="card">
+        <div class="row">
+          <input id="pSearch" placeholder="بحث بالاسم أو المرجع أو الماركة">
+          <select id="pFilter">
+            <option value="">الكل</option>
+            <option value="on">متوفر</option>
+            <option value="off">غير متوفر</option>
+            <option value="low">مخزون منخفض</option>
+          </select>
+          <button id="pNew">منتج جديد</button>
+          <button class="ghost" id="importBtn">استيراد منتجات الموقع الأصلية</button>
+        </div>
+        <div id="pTable"></div>
+      </div>
+
+      <div class="card hidden" id="pFormCard">
+        <h3 id="pFormTitle">منتج جديد</h3>
+        <form id="pForm">
+          <div class="grid2">
+            <input type="hidden" name="id">
+            <label class="full">اسم المنتج *<input name="title" required></label>
+            <label>الماركة<input name="brand" placeholder="ORCA، ..."></label>
+            <label>الفئة *<input name="category" list="cats" required></label>
+            <datalist id="cats"></datalist>
+            <label>المرجع<input name="reference"></label>
+            <label>الضمان<input name="warranty"></label>
+            <label class="full">الوصف<textarea name="description" rows="3"></textarea></label>
+            <label class="full">المواصفات<textarea name="specs" rows="3"></textarea></label>
+            <label>السعر الأصلي (د.ج) *<input name="original" type="number" min="1" required></label>
+            <label>التخفيض %<input name="discount" type="number" min="0" max="90" value="0"></label>
+            <label>السعر بعد التخفيض<input id="pFinal" readonly></label>
+            <label>المخزون (فارغ = غير محدود)<input name="stock" type="number" min="0"></label>
+            <label class="full">رابط الصورة<input name="img" placeholder="https://..."></label>
+            <label class="full">أو ارفع صورة<input id="pFile" type="file" accept="image/*"></label>
+            <label><span><input name="available" type="checkbox" checked> متوفر</span></label>
+            <label><span><input name="featured" type="checkbox"> منتج مميز</span></label>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button type="submit">حفظ المنتج</button>
+            <button type="button" class="ghost" id="pCancel">إلغاء</button>
+            <button type="button" class="danger hidden" id="pDelete">حذف المنتج</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="s-orders" class="hidden">
+      <div class="card">
+        <div class="row">
+          <input id="oSearch" placeholder="بحث بالرقم أو الاسم أو الهاتف">
+          <select id="oStatus">
+            <option value="">كل الحالات</option>
+            <option value="New">جديد</option>
+            <option value="Confirmed">مؤكد</option>
+            <option value="Preparing">قيد التحضير</option>
+            <option value="Shipped">مشحون</option>
+            <option value="Delivered">تم التسليم</option>
+            <option value="Cancelled">ملغى</option>
+          </select>
+          <label>من <input id="oFrom" type="date"></label>
+          <label>إلى <input id="oTo" type="date"></label>
+          <button class="ghost" id="oCsv">تصدير CSV</button>
+        </div>
+        <div id="oTable"></div>
+      </div>
+    </section>
+
+    <section id="s-shipping" class="hidden">
+      <div class="card">
+        <div class="row">
+          <input id="shSearch" placeholder="ابحث باسم الولاية">
+          <button id="shSave">حفظ أسعار الشحن</button>
+        </div>
+        <div id="shTable"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal"><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const ST = { New: 'جديد', Confirmed: 'مؤكد', Preparing: 'قيد التحضير', Shipped: 'مشحون', Delivered: 'تم التسليم', Cancelled: 'ملغى' };
+const DZ = n => Number(n || 0).toLocaleString('en-US') + ' د.ج';
+const finalPrice = p => Math.round(p.original * (1 - (p.discount || 0) / 100));
+const localDate = t => { const d = new Date(t); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+const STORE_FIELDS = [
+  ['name', 'اسم المتجر'], ['owner', 'اسم صاحب النشاط'], ['phone', 'الهاتف'], ['whatsapp', 'واتساب'],
+  ['email', 'البريد الإلكتروني'], ['wilaya', 'الولاية'], ['municipality', 'البلدية'], ['address', 'العنوان'],
+  ['facebook', 'رابط فيسبوك'], ['instagram', 'رابط إنستغرام'], ['tiktok', 'رابط تيك توك'],
+  ['hours', 'ساعات العمل'], ['description', 'وصف المتجر']
+];
+
+let pw = '';
+let db = { products: [], orders: [], rates: {}, store: {} };
+let shEdits = {};
+
+function toast(m) {
+  const t = $('toast'); t.textContent = m; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2500);
+}
+function openModal(h) { $('modalBox').innerHTML = h; $('modal').classList.add('on'); }
+function closeModal() { $('modal').classList.remove('on'); }
+
+async function api(action, extra = {}) {
+  if (!window.ORCA_API) { alert('أضف رابط API في config.js'); return null; }
+  try {
+    const r = await (await fetch(ORCA_API, { method: 'POST', body: JSON.stringify({ action, password: pw, ...extra }) })).json();
+    if (!r.ok) throw Error(r.error);
+    db = { products: r.products, orders: r.orders, rates: r.rates, store: r.store };
+    renderAll();
+    return r;
+  } catch (e) {
+    alert('خطأ: ' + e.message);
+    renderAll();
+    return null;
+  }
+}
+
+function renderAll() { renderDash(); renderProducts(); renderOrders(); }
+
+// ---------- Navigation & login ----------
+function show(s) {
+  document.querySelectorAll('aside [data-sec]').forEach(b => b.classList.toggle('on', b.dataset.sec === s));
+  ['dash', 'store', 'products', 'orders', 'shipping'].forEach(x => $('s-' + x).classList.toggle('hidden', x !== s));
+  if (s === 'store') renderStore();
+  if (s === 'shipping') renderShipping();
+}
+document.querySelectorAll('aside [data-sec]').forEach(b => b.onclick = () => show(b.dataset.sec));
+
+$('in').onclick = async () => {
+  pw = $('pw').value;
+  const r = await api('list');
+  if (r) { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); show('dash'); }
+};
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('in').click(); };
+$('reload').onclick = () => api('list');
+
+// ---------- Dashboard ----------
+function renderDash() {
+  const o = db.orders || [], cnt = s => o.filter(x => x.status === s).length;
+  const sales = o.filter(x => x.status === 'Delivered').reduce((s, x) => s + (x.total - x.delivery), 0);
+  $('stats').innerHTML = [
+    ['إجمالي الطلبات', o.length], ['طلبات جديدة', cnt('New')],
+    ['قيد المعالجة', cnt('Confirmed') + cnt('Preparing') + cnt('Shipped')], ['تم التسليم', cnt('Delivered')],
+    ['مبيعات مسلمة (دون التوصيل)', DZ(sales)], ['عدد المنتجات', (db.products || []).length]
+  ].map(([l, v]) => `<div class="stat">${l}<b>${v}</b></div>`).join('');
+  $('recent').innerHTML = orderTable([...o].reverse().slice(0, 5));
+  const low = (db.products || []).filter(p => p.stock != null && p.stock <= 5);
+  $('low').innerHTML = low.length
+    ? '<table><tr><th>المنتج</th><th>المخزون</th></tr>' + low.map(p => `<tr><td>${esc(p.title)}</td><td>${p.stock}</td></tr>`).join('') + '</table>'
+    : '<p>لا توجد منتجات بمخزون منخفض.</p>';
+}
+
+// ---------- Orders ----------
+function orderTable(list) {
+  if (!list.length) return '<p>لا توجد طلبات</p>';
+  return '<table><tr><th>الرقم / التاريخ</th><th>الزبون</th><th>الولاية / البلدية</th><th>المنتجات</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>' +
+    list.map(x => `<tr>
+      <td>${esc(x.id)}<br><small>${new Date(x.time).toLocaleString('fr-DZ')}</small></td>
+      <td>${esc(x.name)}<br><a href="tel:${esc(x.phone)}" dir="ltr">${esc(x.phone)}</a><br><a target="_blank" href="https://wa.me/213${esc(String(x.phone).slice(1))}">واتساب</a></td>
+      <td>${esc(x.wilaya)}<br>${esc(x.commune)}<br><small>${x.ship === 'office' ? 'Stop Desk' : 'المنزل'}</small></td>
+      <td>${x.items.map(i => esc(i.title) + ' ×' + i.qty).join('<br>')}</td>
+      <td>${DZ(x.total)}<br><small>شحن ${DZ(x.delivery)}</small></td>
+      <td><select data-status="${esc(x.id)}">${Object.keys(ST).map(k => `<option value="${k}"${k === x.status ? ' selected' : ''}>${ST[k]}</option>`).join('')}</select></td>
+      <td>
+        <button class="ghost" data-view="${esc(x.id)}">تفاصيل</button>
+        <button class="ghost" data-print="${esc(x.id)}">فاتورة</button>
+        <button class="danger" data-odel="${esc(x.id)}">حذف</button>
+      </td></tr>`).join('') + '</table>';
+}
+
+function filteredOrders() {
+  const q = $('oSearch').value.trim().toLowerCase(), st = $('oStatus').value, from = $('oFrom').value, to = $('oTo').value;
+  return (db.orders || []).filter(o => {
+    if (q && ![o.id, o.name, o.phone].join(' ').toLowerCase().includes(q)) return false;
+    if (st && o.status !== st) return false;
+    const ds = localDate(o.time);
+    if (from && ds < from) return false;
+    if (to && ds > to) return false;
+    return true;
+  }).reverse();
+}
+function renderOrders() { $('oTable').innerHTML = orderTable(filteredOrders()); }
+['oSearch', 'oStatus', 'oFrom', 'oTo'].forEach(id => $(id).addEventListener('input', renderOrders));
+
+$('oCsv').onclick = () => {
+  const head = ['id', 'date', 'name', 'phone', 'wilaya', 'commune', 'ship', 'items', 'delivery', 'total', 'status'];
+  const lines = filteredOrders().map(x => [x.id, new Date(x.time).toLocaleString('fr-DZ'), x.name, x.phone, x.wilaya, x.commune, x.ship,
+    x.items.map(i => i.title + ' x' + i.qty).join(' | '), x.delivery, x.total, x.status]);
+  const csv = [head, ...lines].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'orders.csv'; a.click();
+};
+
+function viewOrder(id) {
+  const x = db.orders.find(o => o.id === id); if (!x) return;
+  openModal(`<h3>الطلب ${esc(x.id)}</h3>
+    <table>
+      <tr><th>الزبون</th><td>${esc(x.name)}</td></tr>
+      <tr><th>الهاتف</th><td dir="ltr">${esc(x.phone)}</td></tr>
+      <tr><th>الولاية</th><td>${esc(x.wilaya)}</td></tr>
+      <tr><th>البلدية</th><td>${esc(x.commune)}</td></tr>
+      <tr><th>طريقة الشحن</th><td>${x.ship === 'office' ? 'مكتب (Stop Desk)' : 'باب المنزل'} — ${DZ(x.delivery)}</td></tr>
+      <tr><th>المنتجات</th><td>${x.items.map(i => `${esc(i.title)} × ${i.qty} = ${DZ(i.price * i.qty)}`).join('<br>')}</td></tr>
+      <tr><th>الإجمالي</th><td><b>${DZ(x.total)}</b></td></tr>
+      <tr><th>التاريخ</th><td>${new Date(x.time).toLocaleString('fr-DZ')}</td></tr>
+      <tr><th>الحالة</th><td>${ST[x.status] || esc(x.status)}</td></tr>
+    </table>
+    <div class="row" style="margin-top:12px"><button class="ghost" data-close>إغلاق</button></div>`);
+}
+
+function printOrder(id) {
+  const x = db.orders.find(o => o.id === id); if (!x) return;
+  const w = window.open('', '_blank');
+  if (!w) { alert('اسمح بالنوافذ المنبثقة لطباعة الفاتورة'); return; }
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة ${esc(x.id)}</title>
+  <style>body{font-family:Arial;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px;text-align:right}</style>
+  <h2>${esc(db.store.name || 'OUTILLAGE DZ')}</h2>
+  <p>${esc(db.store.phone || '')} ${esc(db.store.email || '')}</p>
+  <h3>فاتورة ${esc(x.id)}</h3>
+  <p>الزبون: ${esc(x.name)} — ${esc(x.phone)}<br>${esc(x.wilaya)} / ${esc(x.commune)}</p>
+  <table><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr>
+  ${x.items.map(i => `<tr><td>${esc(i.title)}</td><td>${i.qty}</td><td>${DZ(i.price)}</td><td>${DZ(i.price * i.qty)}</td></tr>`).join('')}
+  <tr><td colspan="3">الشحن</td><td>${DZ(x.delivery)}</td></tr>
+  <tr><th colspan="3">الإجمالي</th><th>${DZ(x.total)}</th></tr></table>
+  <script>window.onload=()=>print()<\/script></html>`);
+  w.document.close();
+}
+
+// ---------- Products ----------
+function renderProducts() {
+  const q = $('pSearch').value.trim().toLowerCase(), f = $('pFilter').value;
+  const all = db.products || [];
+  $('cats').innerHTML = [...new Set(all.map(p => p.category))].map(c => `<option value="${esc(c)}">`).join('');
+  const list = all.filter(p => {
+    if (q && ![p.title, p.reference, p.brand].join(' ').toLowerCase().includes(q)) return false;
+    if (f === 'on') return p.available !== false;
+    if (f === 'off') return p.available === false;
+    if (f === 'low') return p.stock != null && p.stock <= 5;
+    return true;
+  });
+  $('pTable').innerHTML = list.length
+    ? '<table><tr><th></th><th>المنتج</th><th>الماركة / الفئة</th><th>المرجع</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th></th></tr>' +
+      list.map(p => `<tr>
+        <td><img class="th" src="${esc(p.img)}" alt=""></td>
+        <td>${esc(p.title)}${p.featured ? ' <span class="badge">مميز</span>' : ''}</td>
+        <td>${esc(p.brand || '—')}<br><small>${esc(p.category)}</small></td>
+        <td>${esc(p.reference || '—')}</td>
+        <td>${p.discount ? `<s>${DZ(p.original)}</s><br>` : ''}${DZ(finalPrice(p))}${p.discount ? `<br><small>-${p.discount}%</small>` : ''}</td>
+        <td>${p.stock == null ? 'غير محدود' : p.stock}</td>
+        <td>${p.available === false ? '<span class="badge">غير متوفر</span>' : '<span class="badge">متوفر</span>'}</td>
+        <td>
+          <button class="ghost" data-edit="${esc(p.id)}">تعديل</button>
+          <button class="ghost" data-dup="${esc(p.id)}">نسخ</button>
+          <a class="btn ghost" target="_blank" href="index.html?p=${encodeURIComponent(p.id)}">عرض</a>
+          <button class="danger" data-pdel="${esc(p.id)}">حذف</button>
+        </td></tr>`).join('') + '</table>'
+    : '<p>لا توجد منتجات مطابقة</p>';
+}
+['pSearch', 'pFilter'].forEach(id => $(id).addEventListener('input', renderProducts));
+
+function updateFinal() {
+  const f = $('pForm').elements, o = Number(f.original.value), d = Number(f.discount.value || 0);
+  $('pFinal').value = o > 0 ? DZ(Math.round(o * (1 - d / 100))) : '';
+}
+$('pForm').addEventListener('input', updateFinal);
+
+function openProduct(id, asCopy) {
+  const p = id ? db.products.find(x => x.id === id) : null;
+  if (id && !p) { alert('المنتج غير موجود'); return; }
+  const v = p || {}, f = $('pForm').elements;
+  f.id.value = asCopy ? '' : (v.id || '');
+  f.title.value = (v.title || '') + (asCopy ? ' (نسخة)' : '');
+  f.brand.value = v.brand || '';
+  f.category.value = v.category || '';
+  f.reference.value = asCopy ? '' : (v.reference || '');
+  f.warranty.value = v.warranty || '';
+  f.description.value = v.description || '';
+  f.specs.value = v.specs || '';
+  f.original.value = v.original || '';
+  f.discount.value = v.discount || 0;
+  f.stock.value = v.stock ?? '';
+  f.img.value = v.img || '';
+  f.available.checked = v.available !== false;
+  f.featured.checked = !!v.featured;
+  $('pFormTitle').textContent = asCopy ? 'نسخة من: ' + p.title : (p ? 'تعديل: ' + p.title : 'منتج جديد');
+  $('pDelete').classList.toggle('hidden', !p || asCopy);
+  updateFinal();
+  $('pFormCard').classList.remove('hidden');
+  $('pFormCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('pNew').onclick = () => openProduct(null, false);
+$('pCancel').onclick = () => $('pFormCard').classList.add('hidden');
+$('pDelete').onclick = () => deleteProduct($('pForm').elements.id.value);
+
+async function deleteProduct(id) {
+  if (!id) return;
+  const p = db.products.find(x => x.id === id);
+  if (!confirm('حذف "' + (p ? p.title : id) + '" نهائياً؟')) return;
+  const r = await api('delete', { id });
+  if (r) { $('pFormCard').classList.add('hidden'); toast('تم حذف المنتج'); }
+}
+
+$('pFile').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  const b = await createImageBitmap(file), c = document.createElement('canvas');
+  let w = 600, u;
+  do {
+    const k = Math.min(1, w / b.width);
+    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(b, 0, 0, c.width, c.height);
+    u = c.toDataURL('image/jpeg', .75); w *= .8;
+  } while (u.length > 40000 && w > 80);
+  $('pForm').elements.img.value = u;
+  toast('تم تجهيز الصورة');
+};
+
+$('pForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const product = {
+    id: f.id.value, title: f.title.value.trim(), brand: f.brand.value.trim(), category: f.category.value.trim(),
+    reference: f.reference.value.trim(), warranty: f.warranty.value.trim(), description: f.description.value,
+    specs: f.specs.value, original: Number(f.original.value), discount: Number(f.discount.value || 0),
+    stock: f.stock.value === '' ? null : Number(f.stock.value), img: f.img.value.trim(),
+    available: f.available.checked, featured: f.featured.checked
+  };
+  if (!product.title || !product.category || !(product.original >= 1)) { alert('أكمل الاسم والفئة والسعر'); return; }
+  if (!(product.discount >= 0 && product.discount <= 90)) { alert('التخفيض يجب أن يكون بين 0 و 90'); return; }
+  if (product.stock !== null && !(product.stock >= 0)) { alert('المخزون يجب أن يكون رقماً موجباً'); return; }
+  const r = await api('save', { product });
+  if (r) { toast('تم حفظ المنتج'); $('pFormCard').classList.add('hidden'); }
+};
+
+// ---------- Store profile ----------
+function renderStore() {
+  const s = db.store || {};
+  $('storeForm').innerHTML = STORE_FIELDS.map(([k, l]) => {
+    const cls = (k === 'description' || k === 'address') ? 'full' : '';
+    const input = k === 'description'
+      ? `<textarea name="${k}" rows="3">${esc(s[k])}</textarea>`
+      : `<input name="${k}" value="${esc(s[k])}">`;
+    return `<label class="${cls}">${l}${input}</label>`;
+  }).join('');
+}
+$('storeSave').onclick = async () => {
+  const store = {};
+  STORE_FIELDS.forEach(([k]) => store[k] = $('storeForm').querySelector(`[name="${k}"]`).value.trim());
+  const r = await api('store', { store });
+  if (r) { toast('تم حفظ معلومات المتجر'); renderStore(); }
+};
+$('storeCancel').onclick = renderStore;
+
+// ---------- Shipping ----------
+function renderShipping() {
+  const q = $('shSearch').value.trim().toLowerCase();
+  const codes = Object.keys(db.rates || {}).sort().filter(c => !q || (db.rates[c].label || '').toLowerCase().includes(q) || c.toLowerCase().includes(q));
+  if (!Object.keys(db.rates || {}).length) { $('shTable').innerHTML = '<p>لا توجد أسعار شحن محفوظة بعد.</p>'; return; }
+  $('shTable').innerHTML = '<table><tr><th>الولاية</th><th>باب المنزل (د.ج)</th><th>المكتب (د.ج)</th></tr>' +
+    codes.map(c => {
+      const e = shEdits[c] || db.rates[c];
+      return `<tr><td>${esc(db.rates[c].label)}</td>
+        <td><input type="number" min="0" data-h="${c}" value="${e.home}" style="width:120px"></td>
+        <td><input type="number" min="0" data-o="${c}" value="${e.office}" style="width:120px"></td></tr>`;
+    }).join('') + '</table>';
+}
+$('shSearch').addEventListener('input', renderShipping);
+$('shTable').addEventListener('input', e => {
+  const t = e.target, c = t.dataset.h || t.dataset.o;
+  if (!c) return;
+  const cur = shEdits[c] || { home: db.rates[c].home, office: db.rates[c].office };
+  if (t.dataset.h) cur.home = Number(t.value); else cur.office = Number(t.value);
+  shEdits[c] = cur;
+});
+$('shSave').onclick = async () => {
+  const rates = JSON.parse(JSON.stringify(db.rates));
+  Object.entries(shEdits).forEach(([c, v]) => rates[c] = { ...rates[c], ...v });
+  if (Object.values(rates).some(v => !(v.home >= 0 && v.office >= 0))) { alert('أدخل أسعاراً صحيحة'); return; }
+  const r = await api('rates', { rates });
+  if (r) { shEdits = {}; toast('تم حفظ أسعار الشحن'); renderShipping(); }
+};
+
+// ---------- One-time import of built-in products and shipping ----------
+$('importBtn').onclick = async () => {
+  if (!confirm('استيراد المنتجات وأسعار الشحن الأصلية من index.html؟ المنتجات بنفس المعرف ستُستبدل، فلا تكرر العملية.')) return;
+  try {
+    const src = await (await fetch('index.html')).text();
+    const get = n => Function('return ' + src.match(new RegExp('const ' + n + ' = (\\[[\\s\\S]*?\\n\\s*\\]);'))[1])();
+    const rates = Object.fromEntries(get('WILAYAS').map(w => [w.code, { label: w.label, home: w.home, office: w.office }]));
+    if (!(await api('rates', { rates }))) return;
+    for (const p of get('PRODUCTS')) {
+      await api('save', { product: { ...p, original: p.price, discount: 0, available: true, stock: null } });
+    }
+    toast('تم الاستيراد');
+  } catch (e) { alert('تعذر الاستيراد: ' + e.message); }
+};
+
+// ---------- Global handlers ----------
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-view],[data-print],[data-odel],[data-edit],[data-dup],[data-pdel],[data-close]');
+  if (!t) return;
+  if (t.hasAttribute('data-close')) return closeModal();
+  if (t.hasAttribute('data-view')) return viewOrder(t.dataset.view);
+  if (t.hasAttribute('data-print')) return printOrder(t.dataset.print);
+  if (t.hasAttribute('data-odel')) {
+    if (!confirm('حذف هذا الطلب نهائياً؟ سيُعاد المخزون إن لم يكن الطلب ملغى.')) return;
+    const r = await api('deleteOrder', { id: t.dataset.odel });
+    if (r) toast('تم حذف الطلب');
+    return;
+  }
+  if (t.hasAttribute('data-edit')) return openProduct(t.dataset.edit, false);
+  if (t.hasAttribute('data-dup')) return openProduct(t.dataset.dup, true);
+  if (t.hasAttribute('data-pdel')) return deleteProduct(t.dataset.pdel);
+});
+document.addEventListener('change', async e => {
+  if (e.target.dataset.status) {
+    const r = await api('status', { id: e.target.dataset.status, status: e.target.value });
+    if (r) toast('تم تحديث حالة الطلب');
+  }
+});
+$('modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+</script>
+</body>
+</html>

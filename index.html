@@ -4057,6 +4057,113 @@
       const fmtDzd = (n) => "د.ج " + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const getProduct = (id) => PRODUCTS.find((p) => p.id === id) || PRODUCTS[0];
       const getWilaya = (code) => WILAYAS.find((w) => w.code === code) || WILAYAS[15];
+      const stockText = (p) => p.stock == null ? "متوفر" : p.stock > 0 ? (p.stock <= 5 ? "متبقي " + p.stock + " فقط" : "متوفر") : "غير متوفر";
+      const stockColor = (p) => p.stock === 0 ? "#dc2626" : (p.stock != null && p.stock <= 5 ? "#b45309" : "#459647");
+      const EDIT_MODE = new URLSearchParams(location.search).get("edit") === "1";
+      let RAW_PRODUCTS = [];
+      let EDIT_PW = "";
+
+      async function enableEditMode() {
+        const pw = window.prompt("كلمة سر المدير لتفعيل وضع التعديل:");
+        if (!pw) return;
+        try {
+          const r = await (await fetch(window.ORCA_API, { method: "POST", body: JSON.stringify({ action: "list", password: pw }) })).json();
+          if (!r.ok) throw Error(r.error);
+        } catch (e) { alert("تعذر التفعيل: " + e.message); return; }
+        EDIT_PW = pw;
+        document.body.style.paddingTop = "40px";
+        const bar = document.createElement("div");
+        bar.style.cssText = "position:fixed;top:0;left:0;right:0;background:#0f172a;color:#fff;padding:8px 16px;z-index:300;font-size:13px;display:flex;justify-content:space-between;gap:12px;direction:rtl;";
+        bar.innerHTML = '<span>وضع التعديل مفعّل: اضغط "تعديل" على أي منتج</span><a href="index.html" style="color:#93b4f5;">خروج</a>';
+        document.body.appendChild(bar);
+        const fp = document.getElementById("featuredPrice");
+        if (fp) {
+          const b = document.createElement("button");
+          b.id = "editFeatured"; b.type = "button"; b.textContent = "✎ تعديل هذا المنتج";
+          b.style.cssText = "margin-top:8px;background:#0f172a;color:#fff;border:0;padding:8px 12px;border-radius:6px;font-size:13px;cursor:pointer;display:block;";
+          fp.after(b);
+        }
+        renderProducts();
+      }
+
+      function openQuickEdit(id) {
+        const raw = RAW_PRODUCTS.find((x) => x.id === id);
+        if (!raw) { alert("هذا المنتج غير موجود في جدول المنتجات. استورده من لوحة التحكم أولاً."); return; }
+        document.getElementById("qeOverlay")?.remove();
+        const ov = document.createElement("div");
+        ov.id = "qeOverlay";
+        ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px;";
+        ov.innerHTML = `<form id="qeForm" style="background:#fff;color:#0f172a;border-radius:12px;padding:20px;width:min(520px,100%);max-height:90vh;overflow:auto;display:grid;gap:10px;font-size:14px;direction:rtl;">
+          <h3 style="margin:0">تعديل: ${escapeHtml(raw.title)}</h3>
+          <label>اسم المنتج<input name="title" required style="width:100%;padding:8px;margin-top:4px"></label>
+          <label>السعر الأصلي (د.ج)<input name="original" type="number" min="1" required style="width:100%;padding:8px;margin-top:4px"></label>
+          <label>التخفيض %<input name="discount" type="number" min="0" max="90" style="width:100%;padding:8px;margin-top:4px"></label>
+          <div id="qeFinal" style="font-weight:700;color:#1457d9"></div>
+          <label>المخزون (فارغ = غير محدود)<input name="stock" type="number" min="0" style="width:100%;padding:8px;margin-top:4px"></label>
+          <label>رابط الصورة<input name="img" style="width:100%;padding:8px;margin-top:4px"></label>
+          <label>أو ارفع صورة<input name="file" type="file" accept="image/*" style="margin-top:4px"></label>
+          <img id="qeImgPrev" alt="" style="max-height:120px;object-fit:contain;justify-self:start">
+          <label><input name="available" type="checkbox"> متوفر للبيع</label>
+          <label><input name="featured" type="checkbox"> منتج مميز</label>
+          <p id="qeMsg" style="margin:0;color:#dc2626;min-height:1em"></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="submit" style="background:#1457d9;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer">حفظ</button>
+            <button type="button" data-qe-cancel style="background:#fff;color:#1457d9;border:1px solid #1457d9;padding:10px 18px;border-radius:8px;cursor:pointer">إلغاء</button>
+          </div>
+        </form>`;
+        document.body.appendChild(ov);
+        const form = ov.querySelector("form"), f = form.elements;
+        f.title.value = raw.title || "";
+        f.original.value = raw.original || "";
+        f.discount.value = raw.discount || 0;
+        f.stock.value = raw.stock ?? "";
+        f.img.value = raw.img || "";
+        f.available.checked = raw.available !== false;
+        f.featured.checked = !!raw.featured;
+        const updateQeFinal = () => {
+          const o = Number(f.original.value), d = Number(f.discount.value || 0);
+          document.getElementById("qeFinal").textContent = o > 0 ? "السعر بعد التخفيض: " + fmtDzd(Math.round(o * (1 - d / 100))) : "";
+        };
+        const showImg = () => { document.getElementById("qeImgPrev").src = f.img.value; };
+        f.original.oninput = updateQeFinal;
+        f.discount.oninput = updateQeFinal;
+        f.img.oninput = showImg;
+        f.file.onchange = async (e) => {
+          const file = e.target.files[0]; if (!file) return;
+          const b = await createImageBitmap(file), c = document.createElement("canvas");
+          let w = 600, u;
+          do {
+            const k = Math.min(1, w / b.width);
+            c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+            const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+            x.drawImage(b, 0, 0, c.width, c.height);
+            u = c.toDataURL("image/jpeg", .75); w *= .8;
+          } while (u.length > 40000 && w > 80);
+          f.img.value = u; showImg();
+        };
+        ov.querySelector("[data-qe-cancel]").onclick = () => ov.remove();
+        ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const msg = document.getElementById("qeMsg"); msg.textContent = "جاري الحفظ...";
+          const payload = { ...raw, title: f.title.value.trim(), original: Number(f.original.value), discount: Number(f.discount.value || 0),
+            stock: f.stock.value === "" ? null : Number(f.stock.value), img: f.img.value.trim(),
+            available: f.available.checked, featured: f.featured.checked };
+          try {
+            const r = await (await fetch(window.ORCA_API, { method: "POST", body: JSON.stringify({ action: "save", password: EDIT_PW, product: payload }) })).json();
+            if (!r.ok) throw Error(r.error);
+            RAW_PRODUCTS = r.products;
+            const up = r.products.find((x) => x.id === id);
+            const mapped = { ...up, price: Math.round(up.original * (1 - (up.discount || 0) / 100)), categories: [up.category],
+              tabs: up.tabs || ["latest"], badge: up.discount ? "-" + up.discount + "%" : (up.badge || "") };
+            const idx = PRODUCTS.findIndex((x) => x.id === id);
+            if (idx >= 0) PRODUCTS[idx] = mapped;
+            renderProducts(); updateFeaturedProductUI(false); renderCart();
+            ov.remove();
+          } catch (err) { msg.textContent = "خطأ: " + err.message; }
+        };
+        updateQeFinal(); showImg();
+      }
 
       /* =========================================================
          4. Toast helper
@@ -4188,6 +4295,9 @@
         document.getElementById("featuredImg").alt = p.title;
         document.getElementById("featuredCat").textContent = p.category + " • OUTILLAGE DZ";
         document.getElementById("featuredTitle").textContent = p.title;
+        const eb = document.getElementById("editFeatured"); if (eb) eb.dataset.quickEdit = state.activeProductId;
+        const sb = document.querySelector(".gallery-badge-stock");
+        if (sb) { sb.textContent = stockText(p); sb.style.backgroundColor = stockColor(p); }
         document.getElementById("featuredPrice").textContent = fmtDzd(p.price);
         document.getElementById("activeBreadcrumb").textContent = p.title;
         document.getElementById("summaryProductName").textContent = p.title;
@@ -4532,10 +4642,12 @@
                   </button>
                 </div>
                 <img src="${escapeAttr(p.img)}" alt="${escapeAttr(p.title)}" loading="lazy" />
+                ${EDIT_MODE ? '<button type="button" data-quick-edit="' + escapeAttr(p.id) + '" style="position:absolute;bottom:10px;inset-inline-start:10px;z-index:3;background:#0f172a;color:#fff;border:0;padding:6px 10px;border-radius:6px;font-size:12px;cursor:pointer;">✎ تعديل</button>' : ""}
               </div>
               <div class="product-card__body">
                 <h3 class="product-card__title ${p.isAr ? "is-ar" : ""}">${escapeHtml(p.title)}</h3>
                 <p class="product-card__cat">${escapeHtml(p.category)}</p>
+                <p style="margin:0;font-size:12.5px;font-weight:700;color:${stockColor(p)};">${stockText(p)}</p>
                 <div class="product-card__price">${fmtDzd(p.price)}</div>
                 <div class="product-card__btns">
                   <button type="button" class="card-btn card-btn--primary" data-select-product="${escapeAttr(p.id)}">اطلب الآن</button>
@@ -4792,6 +4904,8 @@
         const wishBtn = e.target.closest("[data-wish-toggle]");
         if (wishBtn) toggleWishlist(wishBtn.dataset.wishToggle);
 
+        const qe = e.target.closest("[data-quick-edit]");
+        if (qe) { e.preventDefault(); openQuickEdit(qe.dataset.quickEdit || state.activeProductId); }
         const zoomBtn = e.target.closest("[data-zoom-src]");
         if (zoomBtn) openLightbox(zoomBtn.dataset.zoomSrc, zoomBtn.dataset.zoomAlt);
 
@@ -4880,6 +4994,7 @@
       if (window.ORCA_API) fetch(window.ORCA_API).then((r) => r.json()).then((d) => {
         if (d.store) applyStore(d.store);
         if (!d.ok || !d.products.length) return;
+        RAW_PRODUCTS = d.products;
         const list = d.products.filter((p) => p.available !== false && p.stock !== 0).map((p) => ({ ...p, price: Math.round(p.original * (1 - (p.discount || 0) / 100)), categories: [p.category], tabs: p.tabs || ["latest"], badge: p.discount ? "-" + p.discount + "%" : p.badge || "" }));
         if (!list.length) return;
         PRODUCTS.splice(0, PRODUCTS.length, ...list);
@@ -4888,6 +5003,7 @@
         state.cart = state.cart.filter((i) => list.some((p) => p.id === i.id));
         if (!list.some((p) => p.id === state.activeProductId)) state.activeProductId = list[0].id;
         renderCategories(); updateFeaturedProductUI(false); renderProducts(); renderCart(); renderWishlist();
+        if (EDIT_MODE) enableEditMode();
         const qp = new URLSearchParams(location.search).get("p");
         if (qp && list.some((p) => p.id === qp)) { state.activeProductId = qp; updateFeaturedProductUI(false); }
       }).catch((e) => console.warn(e));

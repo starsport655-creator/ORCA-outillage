@@ -4366,7 +4366,7 @@
           `الشحن: ${shipLabel} (${shipCost} د.ج)`,
           `الإجمالي: ${total} د.ج`
         ].join("\n");
-        document.getElementById("waConfirmLink").href = "https://wa.me/213779282801?text=" + encodeURIComponent(waMsg);
+        document.getElementById("waConfirmLink").href = "https://wa.me/" + (window.STORE_WA || "213779282801") + "?text=" + encodeURIComponent(waMsg);
 
         if (window.ORCA_API && !saved) showToast("تعذر حفظ الطلب: أرسله عبر واتساب لتأكيده");
         openModal("orderModal");
@@ -4855,9 +4855,32 @@
       renderWishlist();
       onScroll();
 
+      function applyStore(s) {
+        const phone = String(s.phone || "").trim();
+        const wa = String(s.whatsapp || phone || "").replace(/\s+/g, "");
+        if (wa) window.STORE_WA = "213" + wa.replace(/^0/, "");
+        if (s.name) {
+          document.querySelectorAll(".site-logo__fallback, .footer-logo-box a").forEach((el) => { el.textContent = s.name; });
+        }
+        if (phone) {
+          const top = document.querySelector(".top-bar__phone");
+          if (top) { top.href = "tel:" + phone; top.lastChild.textContent = phone; }
+          const fp = document.querySelector(".footer-contact__phone");
+          if (fp) { fp.textContent = phone; fp.href = "https://wa.me/" + (window.STORE_WA || ""); }
+        }
+        if (window.STORE_WA) {
+          document.querySelectorAll('a[href^="https://wa.me/"]').forEach((a) => { a.href = "https://wa.me/" + window.STORE_WA; });
+        }
+        if (s.email) {
+          const em = document.querySelector(".footer-contact__email");
+          if (em) { em.textContent = "Email: " + s.email; em.href = "mailto:" + s.email; }
+        }
+      }
+
       if (window.ORCA_API) fetch(window.ORCA_API).then((r) => r.json()).then((d) => {
+        if (d.store) applyStore(d.store);
         if (!d.ok || !d.products.length) return;
-        const list = d.products.filter((p) => p.available !== false).map((p) => ({ ...p, price: Math.round(p.original * (1 - (p.discount || 0) / 100)), categories: [p.category], tabs: p.tabs || ["latest"], badge: p.discount ? "-" + p.discount + "%" : p.badge || "" }));
+        const list = d.products.filter((p) => p.available !== false && p.stock !== 0).map((p) => ({ ...p, price: Math.round(p.original * (1 - (p.discount || 0) / 100)), categories: [p.category], tabs: p.tabs || ["latest"], badge: p.discount ? "-" + p.discount + "%" : p.badge || "" }));
         if (!list.length) return;
         PRODUCTS.splice(0, PRODUCTS.length, ...list);
         list.forEach((p) => { if (!CATEGORIES.some((c) => c.name === p.category)) CATEGORIES.push({ name: p.category, icon: p.img }); });
@@ -4865,6 +4888,8 @@
         state.cart = state.cart.filter((i) => list.some((p) => p.id === i.id));
         if (!list.some((p) => p.id === state.activeProductId)) state.activeProductId = list[0].id;
         renderCategories(); updateFeaturedProductUI(false); renderProducts(); renderCart(); renderWishlist();
+        const qp = new URLSearchParams(location.search).get("p");
+        if (qp && list.some((p) => p.id === qp)) { state.activeProductId = qp; updateFeaturedProductUI(false); }
       }).catch((e) => console.warn(e));
 
       /* Preload non-default tab images after initial render to avoid blank tab switch */

@@ -1,0 +1,28 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ORCA DZ | لوحة التحكم</title>
+<style>body{font-family:Cairo,Arial;background:#f4f7fb;color:#0f172a;margin:0;padding:16px;max-width:1000px;margin:auto}section{background:#fff;border-radius:12px;padding:16px;margin:12px 0;overflow-x:auto}input,select,textarea,button{font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%}button{background:#1457d9;color:#fff;cursor:pointer}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #e2e8f0;padding:8px}img{width:48px}#f{display:grid;gap:8px}</style>
+<h1>ORCA DZ — لوحة التحكم / Administration</h1>
+<section id="login"><input id="pw" type="password" placeholder="كلمة السر"> <button id="in">دخول</button></section>
+<div id="app" hidden>
+<section id="stats"></section>
+<section><h2>الطلبات / Commandes</h2><button id="reload">تحديث</button><table id="orders"></table></section>
+<section><h2>المنتجات / Produits</h2><button id="import">استيراد منتجات الموقع وأسعار التوصيل</button>
+<form id="f"><input type="hidden" name="id"><input name="title" placeholder="اسم المنتج" required><textarea name="description" placeholder="الوصف"></textarea><input name="category" list="cats" placeholder="الفئة" required><datalist id="cats"></datalist><input name="original" type="number" min="1" placeholder="السعر الأصلي د.ج" required><input name="discount" type="number" min="0" max="90" placeholder="التخفيض %"><input name="img" placeholder="رابط الصورة"><input id="file" type="file" accept="image/*"><label><input name="available" type="checkbox" checked> متوفر</label><button>حفظ المنتج</button><button type="reset">منتج جديد</button></form><table id="products"></table></section></div>
+<script src="config.js"></script><script>
+const $=id=>document.getElementById(id),f=$('f'),el=f.elements,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ST={New:'جديد',Confirmed:'مؤكد',Shipped:'مشحون',Delivered:'تم التسليم',Cancelled:'ملغى'};let pw='',db;
+async function api(action,extra){if(!window.ORCA_API){alert('أضف رابط API في config.js');return}
+try{const r=await(await fetch(ORCA_API,{method:'POST',body:JSON.stringify({action,password:pw,...extra})})).json();if(!r.ok)throw Error(r.error);db=r;render();return true}catch(e){alert('خطأ: '+e.message)}}
+function render(){$('login').hidden=true;$('app').hidden=false;const o=db.orders,done=o.filter(x=>x.status==='Delivered');
+$('stats').innerHTML=`إجمالي الطلبات: <b>${o.length}</b> | جديدة: <b>${o.filter(x=>x.status==='New').length}</b> | مبيعات مسلمة (دون التوصيل): <b>${done.reduce((s,x)=>s+x.total-x.delivery,0)}</b> د.ج`;
+$('orders').innerHTML=[...o].reverse().map(x=>`<tr><td>${esc(x.id)}<br>${new Date(x.time).toLocaleString('fr-DZ')}</td><td>${esc(x.name)}<br><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a><br>${esc(x.wilaya)} / ${esc(x.commune)}</td><td>${x.items.map(i=>esc(i.title)+' ×'+i.qty).join('<br>')}<br>${x.ship==='office'?'Stop Desk':'المنزل'}: ${x.delivery}<br><b>${x.total} د.ج</b></td><td><select data-id="${esc(x.id)}">${Object.keys(ST).map(k=>`<option value="${k}"${k===x.status?' selected':''}>${ST[k]}</option>`).join('')}</select></td></tr>`).join('')||'<tr><td>لا توجد طلبات</td></tr>';
+$('cats').innerHTML=[...new Set(db.products.map(p=>p.category))].map(c=>`<option value="${esc(c)}">`).join('');
+$('products').innerHTML=db.products.map(p=>`<tr><td><img src="${esc(p.img)}" alt=""></td><td>${esc(p.title)}<br>${p.original} د.ج (-${p.discount||0}%) ${p.available===false?'⛔':''}</td><td><button data-edit="${esc(p.id)}">تعديل</button> <button data-del="${esc(p.id)}">حذف</button></td></tr>`).join('')}
+$('in').onclick=()=>{pw=$('pw').value;api('list')};$('pw').onkeydown=e=>{if(e.key==='Enter')$('in').click()};$('reload').onclick=()=>api('list');
+$('orders').onchange=e=>api('status',{id:e.target.dataset.id,status:e.target.value});
+$('products').onclick=e=>{const{edit,del}=e.target.dataset;if(del&&confirm('حذف المنتج؟'))api('delete',{id:del});if(edit){const p=db.products.find(x=>x.id===edit);for(const k of['id','title','description','category','original','discount','img'])el[k].value=p[k]??'';el.available.checked=p.available!==false;f.scrollIntoView()}};
+f.onreset=()=>setTimeout(()=>el.id.value='');
+$('file').onchange=async e=>{const file=e.target.files[0];if(!file)return;const b=await createImageBitmap(file),c=document.createElement('canvas');let w=600,u;do{const k=Math.min(1,w/b.width);c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);u=c.toDataURL('image/jpeg',.75);w*=.8}while(u.length>40000);el.img.value=u};
+f.onsubmit=async e=>{e.preventDefault();const id=el.id.value||'p'+Date.now(),old=db.products.find(p=>p.id===id)||{};const p={...old,id,title:el.title.value.trim(),description:el.description.value,category:el.category.value.trim(),original:+el.original.value,discount:+el.discount.value,img:el.img.value,available:el.available.checked};if(await api('save',{product:p}))f.reset()};
+$('import').onclick=async()=>{if(!confirm('استيراد من index.html؟ المنتجات بنفس المعرف ستُستبدل.'))return;const s=await(await fetch('index.html')).text(),get=n=>Function('return '+s.match(new RegExp('const '+n+' = (\\[[\\s\\S]*?\\n\\s*\\]);'))[1])();
+await api('rates',{rates:Object.fromEntries(get('WILAYAS').map(w=>[w.code,{label:w.label,home:w.home,office:w.office}]))});for(const p of get('PRODUCTS'))await api('save',{product:{...p,original:p.price,discount:0,available:true}})};
+</script></html>

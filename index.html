@@ -17,15 +17,15 @@
        ORCA DZ Design Tokens (matched to orcadz.com)
        ========================================================= */
     :root {
-      --orca-primary: #ff7e00;
-      --orca-accent: #ff5f1f;
-      --orca-accent-hover: #e65115;
-      --orca-btn-accent: #ff8800;
+      --orca-primary: #1457d9;
+      --orca-accent: #1457d9;
+      --orca-accent-hover: #0d3f9e;
+      --orca-btn-accent: #2563eb;
       --orca-bg: #ffffff;
       --orca-bg-soft: #f9f9f9;
       --orca-bg-muted: #f7f7f7;
       --orca-hero-fallback: #f8f8f8;
-      --orca-title: #242424;
+      --orca-title: #0f172a;
       --orca-heading-card: #333333;
       --orca-text: #767676;
       --orca-text-dark: #495057;
@@ -106,7 +106,7 @@
     }
 
     /* =========================================================
-       Top Announcement Bar (40px, #ff7e00)
+       Top Announcement Bar (40px, #1457d9)
        ========================================================= */
     .top-bar {
       background-color: var(--orca-primary);
@@ -678,7 +678,7 @@
     .hero-spec-chip {
       background: rgba(255, 255, 255, 0.92);
       border: 1px solid rgba(255, 95, 31, 0.35);
-      color: #242424;
+      color: #0f172a;
       font-size: 13px;
       font-weight: 700;
       padding: 6px 12px;
@@ -736,7 +736,7 @@
     }
 
     .btn-orca--dark {
-      background-color: #242424;
+      background-color: #0f172a;
       box-shadow: none;
     }
 
@@ -772,7 +772,7 @@
 
     /* Slide 2: Orca Cutting Tools Collection */
     .hero-slide--collection {
-      background: linear-gradient(125deg, #1b1e23 0%, #262a31 76%, #ff5f1f 76.3%, #ff7e00 100%);
+      background: linear-gradient(125deg, #1b1e23 0%, #262a31 76%, #1457d9 76.3%, #1457d9 100%);
       color: #ffffff;
     }
 
@@ -822,7 +822,7 @@
       font-weight: 700;
       direction: ltr;
       line-height: 1.25;
-      color: #242424;
+      color: #0f172a;
     }
 
     .hero-mini-card__price {
@@ -1928,7 +1928,7 @@
     }
 
     /* =========================================================
-       Section 3: Full-Width Orange Trust Badges Bar (exact #ff5f1f)
+       Section 3: Full-Width Orange Trust Badges Bar (exact #1457d9)
        ========================================================= */
     .trust-bar {
       background-color: var(--orca-accent);
@@ -2724,7 +2724,7 @@
       position: fixed;
       bottom: 84px;
       inset-inline-start: 20px;
-      background-color: #242424;
+      background-color: #0f172a;
       color: #ffffff;
       padding: 12px 18px;
       border-inline-start: 4px solid var(--orca-primary);
@@ -3026,10 +3026,15 @@
         grid-template-columns: 1fr;
       }
     }
+    .site-footer{background:#0f172a}
+    button:focus-visible,a:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+    #productsGrid>*{transition:transform .22s,box-shadow .22s}
+    #productsGrid>*:hover{transform:translateY(-4px);box-shadow:var(--shadow-card-hover)}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
   </style>
 </head>
 <body>
-  <!-- Top Announcement Bar (#ff7e00, 40px) -->
+  <!-- Top Announcement Bar (#1457d9, 40px) -->
   <div class="top-bar">
     <div class="container top-bar__inner">
       <span>التوصيل متوفر لكل الولايات</span>
@@ -3171,7 +3176,7 @@
         <article class="hero-slide hero-slide--collection" aria-hidden="true">
           <div class="container hero-collection__inner">
             <div>
-              <span class="hero-eyebrow" style="background:#ffffff;color:#ff5f1f;">ORCA OUTILLAGE</span>
+              <span class="hero-eyebrow" style="background:#ffffff;color:#1457d9;">ORCA OUTILLAGE</span>
               <h2 class="hero-title" style="color:#ffffff;">تشكيلة <span style="color:#ff9b42;">Tronceneuse</span><br />والقطع الاحترافي</h2>
               <p class="hero-subtitle" style="color:rgba(255,255,255,0.86);">اكتشف سلسلة أدوات القطع الأصلية من ORCA بضمان 100% واستبدال مجاني خلال 7 أيام.</p>
               <a href="#shop-section" class="btn-orca">تصفح المنتجات</a>
@@ -3474,7 +3479,7 @@
       </div>
     </section>
 
-    <!-- Section 3: Full-Width Orange Trust Badges Bar (#ff5f1f) -->
+    <!-- Section 3: Full-Width Orange Trust Badges Bar (#1457d9) -->
     <section class="trust-bar" id="delivery-section" aria-label="مميزات المتجر">
       <div class="container trust-bar__grid">
         <div class="trust-item">
@@ -3760,6 +3765,7 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="config.js"></script>
   <script>
     (function () {
       "use strict";
@@ -4170,12 +4176,21 @@
         citySelect.value = w.communes[0] || "";
       }
 
+      function orderItems() {
+        return state.fromCart && state.cart.length ? state.cart.map((i) => ({ id: i.id, qty: i.qty })) : [{ id: state.activeProductId, qty: state.qty }];
+      }
+
       function getShippingCost() {
         const w = getWilaya(state.selectedWilayaCode);
         return state.shippingType === "office" ? w.office : w.home;
       }
 
       function updateFeaturedProductUI(scrollToForm) {
+        state.fromCart = false;
+        const fp = getProduct(state.activeProductId);
+        let info = document.getElementById("productInfo");
+        if (!info) { info = document.createElement("p"); info.id = "productInfo"; document.getElementById("custom-checkout-form").before(info); }
+        info.textContent = (fp.discount ? "السعر الأصلي " + fp.original + " د.ج، تخفيض " + fp.discount + "%. " : "") + (fp.description || "");
         const p = getProduct(state.activeProductId);
         document.getElementById("featuredImg").src = p.img;
         document.getElementById("featuredImg").alt = p.title;
@@ -4212,7 +4227,7 @@
         const p = getProduct(state.activeProductId);
         const w = getWilaya(state.selectedWilayaCode);
         const shipCost = getShippingCost();
-        const subtotal = p.price * state.qty;
+        const subtotal = orderItems().reduce((n, i) => n + getProduct(i.id).price * i.qty, 0);
         const total = subtotal + shipCost;
 
         document.getElementById("shipHomeCost").textContent = fmtDzd(w.home);
@@ -4305,29 +4320,43 @@
           return showCodError("يرجى اختيار البلدية.");
         }
 
+        if (codForm.classList.contains("is-locked")) return;
         codForm.classList.add("is-locked");
-        setTimeout(() => {
-          codForm.classList.remove("is-locked");
-          openOrderConfirmation({ fullName, phone, wilayaCode, commune });
-        }, 350);
+        sendOrder({ fullName, phone, wilayaCode, commune }).finally(() => codForm.classList.remove("is-locked"));
       });
+
+      async function sendOrder(data) {
+        const items = orderItems();
+        const id = "ORCA-" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 90 + 10);
+        let saved = null;
+        if (window.ORCA_API) {
+          showToast("جاري تسجيل الطلب...");
+          try {
+            const r = await (await fetch(window.ORCA_API, { method: "POST", signal: AbortSignal.timeout(20000), body: JSON.stringify({ action: "order", id, name: data.fullName, phone: data.phone, wilaya: data.wilayaCode, commune: data.commune, ship: state.shippingType, items }) })).json();
+            if (r.ok) saved = r.order;
+            else if (r.error === "unavailable") return showCodError("هذا المنتج غير متوفر حالياً. حدّث الصفحة.");
+          } catch (err) { console.warn(err); }
+        }
+        openOrderConfirmation(data, items, id, saved);
+      }
 
       function showCodError(msg) {
         codErrorMsg.textContent = msg;
         codErrorMsg.classList.add("is-visible");
       }
 
-      function openOrderConfirmation({ fullName, phone, wilayaCode, commune }) {
-        const p = getProduct(state.activeProductId);
+      function openOrderConfirmation({ fullName, phone, wilayaCode, commune }, items, id, saved) {
+        const lines = saved ? saved.items : items.map((i) => ({ ...i, title: getProduct(i.id).title, price: getProduct(i.id).price }));
+        const names = lines.map((i) => `${i.title} (x${i.qty}) — ${i.price} د.ج للوحدة`).join(" + ");
         const w = getWilaya(wilayaCode);
         const shipLabel = state.shippingType === "office" ? "التوصيل الى المكتب (Stop Desk)" : "التوصيل الى باب المنزل";
-        const shipCost = getShippingCost();
-        const total = p.price * state.qty + shipCost;
-        const orderRef = "ORCA-" + Math.floor(100000 + Math.random() * 900000);
+        const shipCost = saved ? saved.delivery : getShippingCost();
+        const total = saved ? saved.total : lines.reduce((n, i) => n + i.price * i.qty, shipCost);
+        const orderRef = saved ? saved.id : id;
 
         document.getElementById("orderReceiptTable").innerHTML = `
           <tr><th>رقم الطلب</th><td style="direction:ltr;text-align:right;">${escapeHtml(orderRef)}</td></tr>
-          <tr><th>المنتج</th><td style="direction:ltr;text-align:right;">${escapeHtml(p.title)} (x${state.qty})</td></tr>
+          <tr><th>المنتج</th><td style="direction:ltr;text-align:right;">${escapeHtml(names)}</td></tr>
           <tr><th>الاسم الكامل</th><td>${escapeHtml(fullName)}</td></tr>
           <tr><th>رقم الهاتف</th><td style="direction:ltr;text-align:right;">${escapeHtml(phone)}</td></tr>
           <tr><th>الولاية / البلدية</th><td>${escapeHtml(w.label)} — ${escapeHtml(commune)}</td></tr>
@@ -4338,7 +4367,7 @@
         const waMsg = [
           `سلام، أرغب في تأكيد طلبي من ORCA DZ:`,
           `رقم الطلب: ${orderRef}`,
-          `المنتج: ${p.title} (x${state.qty})`,
+          `المنتج: ${names}`,
           `الاسم: ${fullName}`,
           `الهاتف: ${phone}`,
           `الولاية: ${w.label} - ${commune}`,
@@ -4347,7 +4376,9 @@
         ].join("\n");
         document.getElementById("waConfirmLink").href = "https://wa.me/213674199975?text=" + encodeURIComponent(waMsg);
 
+        if (window.ORCA_API && !saved) showToast("تعذر حفظ الطلب: أرسله عبر واتساب لتأكيده");
         openModal("orderModal");
+        if (state.fromCart) { state.cart = []; state.fromCart = false; renderCart(); }
         codForm.reset();
         state.shippingType = "home";
         const homeRadio = document.querySelector('input[name="shipping_method"][value="home"]');
@@ -4471,7 +4502,7 @@
           if (state.activeCategory) {
             return p.categories.includes(state.activeCategory);
           }
-          return p.tabs.includes(state.activeTab);
+          return (p.tabs || ["latest"]).includes(state.activeTab);
         });
 
         if (state.searchQuery || state.activeCategory) {
@@ -4698,7 +4729,11 @@
         orderQtyInput.value = first.qty;
         closeAll();
         updateFeaturedProductUI(true);
+        state.fromCart = true;
+        updateOrderSummary();
+        showToast("طلبك يشمل كل منتجات السلة (" + state.cart.length + ")");
       });
+      orderQtyInput.closest("div").addEventListener("click", () => { state.fromCart = false; updateOrderSummary(); });
 
       const galleryZoomTrigger = document.getElementById("galleryZoomTrigger");
       galleryZoomTrigger.addEventListener("click", () => {
@@ -4828,10 +4863,22 @@
       renderWishlist();
       onScroll();
 
+      if (window.ORCA_API) fetch(window.ORCA_API).then((r) => r.json()).then((d) => {
+        if (!d.ok || !d.products.length) return;
+        const list = d.products.filter((p) => p.available !== false).map((p) => ({ ...p, price: Math.round(p.original * (1 - (p.discount || 0) / 100)), categories: [p.category], tabs: p.tabs || ["latest"], badge: p.discount ? "-" + p.discount + "%" : p.badge || "" }));
+        if (!list.length) return;
+        PRODUCTS.splice(0, PRODUCTS.length, ...list);
+        list.forEach((p) => { if (!CATEGORIES.some((c) => c.name === p.category)) CATEGORIES.push({ name: p.category, icon: p.img }); });
+        WILAYAS.forEach((w) => Object.assign(w, d.rates[w.code] || {}));
+        state.cart = state.cart.filter((i) => list.some((p) => p.id === i.id));
+        if (!list.some((p) => p.id === state.activeProductId)) state.activeProductId = list[0].id;
+        renderCategories(); updateFeaturedProductUI(false); renderProducts(); renderCart(); renderWishlist();
+      }).catch((e) => console.warn(e));
+
       /* Preload non-default tab images after initial render to avoid blank tab switch */
       setTimeout(() => {
         PRODUCTS.forEach((p) => {
-          if (!p.tabs.includes("latest")) {
+          if (p.tabs && !p.tabs.includes("latest")) {
             const img = new Image();
             img.src = p.img;
           }
